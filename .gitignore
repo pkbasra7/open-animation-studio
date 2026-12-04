@@ -221,3 +221,34 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------
+# Open Animation Studio: keep personal, copyrighted and large files out
+# ---------------------------------------------------------------
+# your own song, lyrics and everything derived from them
+assets/audio/*
+!assets/audio/.gitkeep
+LYRICS.md
+timeline.json
+STORYBOARD.md
+analysis/
+# downloaded third-party assets (fetch with scripts/fetch_assets.py)
+assets/thirdparty/polyhaven/
+models/
+# renders and Blender files
+output/
+legacy/output/
+*.blend
+*.blend1
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.png
+!docs/images/*.png
+# local tooling / OS files
+release/
+.claude/
+CLAUDE.md
+.DS_Store
+cue_words.json

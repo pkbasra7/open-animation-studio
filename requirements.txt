@@ -1,0 +1,6 @@
+# Python packages for the scripts that run outside Blender.
+# Blender bundles its own Python and numpy for the scripts in pipeline/lookdev/.
+numpy>=1.24
+
+# System tools (install separately, see README):
+#   Blender 5.x, FFmpeg 6+, whisper.cpp (optional, for lyric timing)

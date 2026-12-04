@@ -1,0 +1,19 @@
+{
+  "title": "Jungle Animal Dance Party",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "video_bitrate": "6000k",
+  "audio_file": "assets/audio/song.mp3",
+  "output_file": "output/jungle_animal_dance_party.mp4",
+  "scenes": [
+    {"file": "assets/scenes/01_intro.mp4", "duration": 15},
+    {"file": "assets/scenes/02_elephant.mp4", "duration": 20},
+    {"file": "assets/scenes/03_monkey.mp4", "duration": 20},
+    {"file": "assets/scenes/04_lion.mp4", "duration": 20},
+    {"file": "assets/scenes/05_rabbit.mp4", "duration": 20},
+    {"file": "assets/scenes/06_group_dance.mp4", "duration": 20},
+    {"file": "assets/scenes/07_finale.mp4", "duration": 30},
+    {"file": "assets/scenes/08_goodbye.mp4", "duration": 10}
+  ]
+}
