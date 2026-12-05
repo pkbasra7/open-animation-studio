@@ -234,6 +234,12 @@ STORYBOARD.md
 analysis/
 # downloaded third-party assets (fetch with scripts/fetch_assets.py)
 assets/thirdparty/polyhaven/
+assets/thirdparty/blender_studio/
+# private character reference sheets and scene plates
+assets/reference/
+assets/scenes/
+# local Blender tooling (third-party add-ons, MCP bridge)
+tools/
 models/
 # renders and Blender files
 output/

@@ -1144,6 +1144,139 @@ def build_F(sc, coll):
                 height_fn=h, pond=(pond_c, pond_r))
 
 
-BUILDERS = {"A": build_A, "B": build_B, "C": build_C, "F": build_F}
+# ==========================================================================
+# STYLE G - open jungle DANCE STAGE (style F look, short lawn, party bunting)
+# ==========================================================================
+def build_G(sc, coll):
+    lib.seed(505)
+    FOG = "#CBEAF8"
+
+    def h(X, Y):
+        X, Y = np.asarray(X, float), np.asarray(Y, float)
+        z = 0.03 * np.sin(0.6 * X + 0.3) * np.cos(0.5 * Y)
+        z += 3.0 * smooth(12, 28, Y) * (0.65 + 0.35 * np.sin(0.16 * X + 0.4))
+        z += 1.2 * smooth(8, 14, np.abs(X)) * smooth(-3, 8, Y)
+        return z
+
+    path = [(0.5, -18), (0.3, -12), (-0.4, -7.5), (0.1, -4.6), (0.0, -3.0)]      # entrance path to the stage
+    on_path = lambda X, Y: path_distance(path, X, Y) < 0.55
+    gm = gradient_mat("G_Ground", [(0, "#3E9A1C"), (0.45, "#5CC22A"), (1, "#8BDB3A")], axis="Z", lo=-0.2,
+                      hi=2.5, noise_mix=0.3, noise_scale=0.8, rough=0.8, sheen=0.3)
+    nt, b = gm.node_tree, lib.bsdf_of(gm)
+    at = lib.node(nt, "ShaderNodeAttribute", attribute_name="path")
+    mx = lib.node(nt, "ShaderNodeMix", data_type="RGBA")
+    nt.links.new(at.outputs["Fac"], mx.inputs["Factor"])
+    nt.links.new(b.inputs["Base Color"].links[0].from_socket, mx.inputs[6])
+    mx.inputs[7].default_value = (*srgb("#F2C98A"), 1)
+    nt.links.new(mx.outputs[2], b.inputs["Base Color"])
+    add_fog(gm, FOG, 22, 75, 0.5)
+    ground("G_Ground", coll, h, [gm], size=(90, 80), center=(0, 15), res=(240, 220),
+           attrs={"path": lambda X, Y: 1 - smooth(0.32, 0.55, path_distance(path, X, Y))})
+    stage_r = 4.2
+    grass_m = attr_color_mat("G_Grass", [(0, "#2F8A12"), (0.6, "#63C92C"), (1, "#B6EE58")], rough=0.6,
+                             sheen=0.4, translucent=0.15)
+    add_fog(grass_m, FOG, 22, 75, 0.5)
+    in_stage = lambda X, Y: np.hypot(X, (Y - 0.6) * 1.25) < stage_r
+    grass_field(coll, "G_Lawn", h, 30000, (-4.5, 4.5), (-3.0, 4.2), in_stage, grass_m,
+                height=(0.025, 0.05), width=0.012, bend=0.2)            # short lawn: feet visible
+    grass_field(coll, "G_Grass", h, 52000, (-9, 9), (-16, 10), lambda X, Y: ~in_stage(X, Y) & ~on_path(X, Y), grass_m,
+                height=(0.07, 0.18), width=0.014, bend=0.3)
+
+    # flower border around the stage
+    pet_m = attr_color_mat("G_DaisyPetal", [(0, "#FFFFFF"), (1, "#FFFFFF")], rough=0.45, sheen=0.3)
+    mid_m = mat("G_DaisyMid", "#FFC21A", rough=0.5, bump=(60, 0.3))
+    stem_m = mat("G_Stem", "#3C9E1E", rough=0.6)
+    pal = [srgb(c) for c in ("#FFFFFF", "#FF4FA3", "#9A6BFF", "#FFD21F", "#FF7A2E", "#3FB8FF")]
+    ring = lambda X, Y: np.abs(np.hypot(X, (Y - 0.6) * 1.25) - (stage_r + 0.5)) < 0.55
+    ring_or_path = lambda X, Y: ring(X, Y) | ((np.abs(path_distance(path, X, Y) - 0.85) < 0.3) & (Y < -3.4))
+    flowers_scatter(coll, "G_Daisies", h, daisy_template(), 480, (-6, 6), (-16, 6), ring_or_path,
+                    [pet_m, mid_m, stem_m], scale=(1.2, 2.0), stem=(0.08, 0.22), palette=pal, face_up=0.55)
+
+    # bushes with hibiscus, palms and puffy trees framing the stage (style F assets)
+    hib_tpl, hib_mb = hibiscus_template()
+    hib_pet = attr_color_mat("G_Hibiscus", [(0, "#B5003D"), (0.35, "#FF2E6E"), (1, "#FF8FB0")], rough=0.4,
+                             sheen=0.4, translucent=0.2)
+    hib_st = mat("G_HibStamen", "#FFE15A", rough=0.4)
+    bush_m = leaf_mat("G_BushLeaf", [(0, "#1F7A1A"), (0.5, "#3FAE2A"), (1, "#8EE05A")], rough=0.45, sheen=0.25)
+    add_fog(bush_m, FOG, 22, 75, 0.5)
+    lt = leaf_template("oval", 1.0, 0.45, fold=0.25, droop=0.15, nu=7, nv=9)
+    mbB, hibs = MeshBuilder(), MeshBuilder()
+    for (x, y, r) in [(-5.4, 2.4, 1.0), (5.6, 2.8, 1.1), (-3.8, 5.6, 1.1), (4.0, 6.0, 1.2), (-7.5, 7.5, 1.5),
+                      (7.8, 8.0, 1.5), (0.0, 7.8, 1.3), (-6.2, -1.2, 0.8), (6.4, -0.8, 0.8)]:
+        z = float(h(np.array([x]), np.array([y]))[0])
+        leaf_ball(mbB, (x, y, z + r * 0.6), r, int(240 * r), lt, 0, size=0.22 + 0.08 * r)
+        for k in range(int(6 * r)):
+            p_ = fib_sphere(40)[R().integers(40)]
+            if p_[2] < -0.1:
+                continue
+            loc = np.array([x, y, z + r * 0.6]) + p_ * r * np.array([1, 1, 0.85]) * 1.02
+            M = look_matrix(loc, p_ + np.array([0, -0.4, 0.3]), scale=R().uniform(1.0, 1.5)) @ \
+                np.array(Matrix.Rotation(math.pi / 2, 4, "Y"))
+            _add_multi(hibs, hib_tpl, np.array(hib_mb.mi), M, (1, 1, 1))
+    mbB.build("G_Bushes", coll, [bush_m])
+    hibs.build("G_HibiscusBlooms", coll, [hib_pet, hib_st, hib_st])
+    bark = gradient_mat("G_Bark", [(0, "#6B3E1E"), (1, "#A8693A")], axis="Z", lo=0, hi=4, rough=0.7,
+                        bump=(8, 0.25, 3, "wave"))
+    crown = gradient_mat("G_Crown", [(0, "#1E7A1E"), (0.55, "#47B52C"), (1, "#A6EC55")], axis="Z",
+                         coord="Object", lo=2.0, hi=6.5, rough=0.5, sheen=0.5, bump=(9, 0.55, 2, "voronoi"),
+                         noise_mix=0.25, noise_scale=1.5)
+    palm_bark = gradient_mat("G_PalmBark", [(0, "#8A5A2B"), (1, "#C99A5E")], axis="Z", lo=0, hi=5, rough=0.7,
+                             bump=(14, 0.4, 2, "wave"))
+    frond_m = attr_color_mat("G_Frond", [(0, "#1D7A1F"), (0.5, "#3DB52C"), (1, "#9BE65A")], rough=0.45,
+                             sheen=0.3, translucent=0.15)
+    nut_m = mat("G_Coconut", "#6B4423", rough=0.5)
+    for m_ in (bark, crown, palm_bark, frond_m):
+        add_fog(m_, FOG, 22, 75, 0.5)
+    for i, (x, y, ht, cr) in enumerate([(-9.5, 10.5, 3.4, 2.4), (9.8, 11.5, 3.6, 2.5), (-4.5, 16, 3.6, 2.6),
+                                         (5.0, 17, 3.6, 2.6), (-13, 15, 3.8, 2.8), (13, 16, 3.8, 2.8)]):
+        canopy_tree(coll, f"G_Tree_{i}", (x, y, float(h(np.array([x]), np.array([y]))[0])), ht, cr, bark, crown,
+                    bend=R().uniform(-0.5, 0.5), puffs=11)
+    palms = [(-5.0, 3.6, 3.8, (0.5, 0.1)), (5.2, 3.9, 4.0, (-0.5, 0.1))]
+    for i, (x, y, ht, lean) in enumerate(palms):
+        palm_tree(coll, f"G_Palm_{i}", (x, y, float(h(np.array([x]), np.array([y]))[0])), ht, lean, palm_bark,
+                  frond_m, nut_m)
+
+    # party bunting strung between the two palms
+    flag_cols = ["#FF4B4B", "#FF9F1C", "#FFE23F", "#5BD15B", "#3FA9FF", "#9A6BFF", "#FF5FB0"]
+    flag_m = [mat(f"G_Flag{i}", c, rough=0.6, sheen=0.3, sss=0.15) for i, c in enumerate(flag_cols)]
+    rope_m = mat("G_Rope", "#F4E7C8", rough=0.8)
+    a_ = np.array([palms[0][0] + palms[0][3][0] * 0.8, palms[0][1], palms[0][2] * 0.78])
+    b_ = np.array([palms[1][0] + palms[1][3][0] * 0.8, palms[1][1], palms[1][2] * 0.78])
+    mbR, mbF = MeshBuilder(), MeshBuilder()
+    for row, sag in ((0, 0.9), (1, 1.4)):
+        tt = np.linspace(0, 1, 60)
+        P = a_[None] + (b_ - a_)[None] * tt[:, None] - np.c_[0 * tt, 0 * tt, sag * 4 * tt * (1 - tt)] + \
+            np.array([0, 0.4 * row, -0.35 * row])
+        mbR.add(path_tube_template(P, np.full(60, 0.012), seg=6, caps=False), np.eye(4), 0)
+        tri = T([(-0.11, 0, 0), (0.11, 0, 0), (0, 0, -0.26)], [(0, 1, 2)], [(0, 0), (1, 0), (0.5, 1)])
+        tri2 = T([(-0.11, 0, 0), (0.11, 0, 0), (0, 0, -0.26)], [(0, 2, 1)], [(0, 0), (1, 0), (0.5, 1)])
+        for k, i in enumerate(range(3, 57, 3)):
+            M = lib.mat4(P[i], (0, 0, 0), 1.0)
+            mbF.add(tri, M, (k + row) % len(flag_cols))
+            mbF.add(tri2, M, (k + row) % len(flag_cols))
+    mbR.build("G_BuntingRope", coll, [rope_m])
+    mbF.build("G_BuntingFlags", coll, flag_m, smooth=False)
+
+    cloud_m = mat("G_Cloud", "#FFFFFF", rough=0.9, sss=0.3, sss_radius=(1, 1, 1), emit=0.25)
+    clouds(coll, [((-14, 48, 13), 2.6), ((3, 55, 16), 3.4), ((17, 46, 12), 2.4)], cloud_m)
+    wing_ms = [attr_color_mat(f"G_Wing{i}", c, rough=0.35, sheen=0.4, emit=0.1) for i, c in enumerate(
+        [[(0, "#FF7A00"), (1, "#FFD23F")], [(0, "#E0218A"), (1, "#FFA6D8")]])]
+    butterflies(coll, [((-3.4, 0.0, 1.6), 0.3, 0.5, 0.12, 0), ((3.5, 0.6, 1.9), -0.3, 0.7, 0.11, 1)], wing_ms)
+    light_shafts(coll, "G_SunShafts", (0.28, -0.77, -0.574), [(-2.2, 4.0, 0.5), (1.8, 4.6, 0.5)], strength=0.9,
+                 color="#FFE7B0")
+    lib.world_hdri_plus_backdrop(sc, HDRI / "kloofendal_48d_partly_cloudy_puresky_1k.hdr", 0.65,
+                                 [(0.0, "#E6F6FF"), (0.04, "#86CFFF"), (0.18, "#3597F2"), (0.5, "#1A63D6")],
+                                 rotate_z=math.radians(120))
+    light("G_Sun", coll, "SUN", (0, 0, 10), 4.8, color=(1.0, 0.88, 0.70), size=math.radians(5.0),
+          rot=(math.radians(52), 0, math.radians(205)))
+    for nm, loc, e, col, size in (("G_Fill", (-1.0, -6.0, 3.0), 700, (1.0, 0.96, 0.9), 6.0),
+                                   ("G_Rim", (2.0, 4.0, 3.0), 400, (1.0, 0.85, 0.65), 3.0)):
+        light(nm, coll, "AREA", loc, e, color=col, size=size, target=(0, 0.6, 0.6))
+        bpy.data.lights[PREFIX + nm].shape = "DISK"
+    return dict(camera=(0.0, -6.6, 1.55), target=(0.0, 0.55, 0.65), lens=32, fstop=4.0, look="AgX - Punchy",
+                exposure=0.15, bloom=0.3, bloom_threshold=1.0, volumes=False, samples=80, height_fn=h)
+
+
+BUILDERS = {"A": build_A, "B": build_B, "C": build_C, "F": build_F, "G": build_G}
 NAMES = {"A": "style_A_premium_preschool_cartoon", "B": "style_B_cinematic_magical_jungle",
          "C": "style_C_cute_3d_toy_world", "F": "final_style_F_production_preview"}
